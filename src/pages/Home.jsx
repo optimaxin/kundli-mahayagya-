@@ -4,6 +4,7 @@ import { Flame, MapPin, CalendarDays, Users, QrCode, Sunrise, Sunset, ChevronDow
 import { useLang } from '../lib/lang.jsx'
 import { Mandala, Divider, Btn } from '../components/ui.jsx'
 import { EVENT, fmtTime } from '../lib/db.js'
+import HeroCarousel from '../components/HeroCarousel.jsx'
 
 // 8:00-11:00 -> '8–11 AM' (fits small phones)
 const short = (k) => { const [a, b] = [EVENT.sessions[k].start, EVENT.sessions[k].end].map((x) => +x.slice(0, 2)); const h = (n) => ((n + 11) % 12) + 1; return `${h(a)}–${h(b)} ${b < 12 ? 'AM' : 'PM'}` }
@@ -25,13 +26,14 @@ export default function Home() {
   ]
   return (
     <div className="paper">
-      {/* HERO: event banner, then register + key details, all inside the first screen */}
+      {/* HERO: event banner carousel, then register + key details, all inside the first screen */}
       <section className="relative overflow-hidden bg-gradient-to-b from-maroon-950 via-maroon-900 to-maroon-800 text-white">
         <Mandala className="spin-slow absolute -right-40 -top-40 w-[640px] opacity-15" />
         <Mandala className="spin-slower absolute -bottom-56 -left-48 w-[620px] opacity-10" rings={3} />
         <div className="relative mx-auto max-w-6xl px-3 pt-3 sm:px-4 sm:pt-4">
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6 }} className="rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 p-1 shadow-[0_20px_50px_-15px_rgba(0,0,0,.6)] sm:rounded-3xl sm:p-1.5">
-            <img src="/banner.jpg" width="1600" height="600" fetchPriority="high" alt={t('2151 Kundiya Mrityunjay Maa Pitambara Mahayagya, Agra', 'आगरा में 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ')} className="block h-auto w-full rounded-xl sm:rounded-[1.25rem]" />
+          {/* banner + 12 Dec invitation poster: exactly two slides */}
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6 }}>
+            <HeroCarousel />
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, delay: .15 }} className="py-4 text-center sm:py-5">

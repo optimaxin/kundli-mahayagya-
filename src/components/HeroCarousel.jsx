@@ -9,10 +9,10 @@ const SLIDES = [
     alt: ['2151 Kundiya Mrityunjay Maa Pitambara Mahayagya, Agra', 'आगरा में 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ'],
   },
   {
-    src: '/posters/12dec.jpeg', w: 1080, h: 1320,
+    src: '/posters/12dec.jpeg', w: 896, h: 1200,
     alt: [
-      'Invitation: 2151 Kundiya Mrityunjay Maa Pitambara Mahayagya. Preliminary rituals on Saturday 12 December 2026 at Prem JCB Tiraha, Shastripuram, Agra',
-      'आमंत्रण: 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ। शनिवार 12 दिसंबर 2026 को प्रारंभिक अनुष्ठान, प्रेम जेसीबी तिराहा, शास्त्रीपुरम, आगरा',
+      'Invitation: 2151 Kundiya Mrityunjay Maa Pitambara Mahayagya. Preliminary rituals on Saturday 12 December 2026 from 10 AM at Prem JCB Tiraha, Shastripuram, Agra',
+      'आमंत्रण: 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ। शनिवार 12 दिसंबर 2026 को प्रातः 10 बजे से प्रारंभिक अनुष्ठान, प्रेम जेसीबी तिराहा, शास्त्रीपुरम, आगरा',
     ],
   },
 ]

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, LogOut, Mail, ScanLine } from 'lucide-react'
+import { KeyRound, LifeBuoy, LogOut, Mail, ScanLine } from 'lucide-react'
 import { useLang } from '../lib/lang.jsx'
 import { Btn, Mandala } from '../components/ui.jsx'
 import Scanner from '../components/Scanner.jsx'
-import { EVENT, currentAuth, describeError, fmtDate, logout, scannerMe, signIn } from '../lib/db.js'
+import PassRecovery from '../components/PassRecovery.jsx'
+import { EVENT, currentAuth, describeError, fmtDate, logout, recoveryAccess, scannerMe, signIn } from '../lib/db.js'
 
 // Volunteer gate page: log in with the gate (scanner) account given by the organisers. The account is
 // assigned to one session by the admin; the server decides which session is being scanned.
@@ -18,6 +19,8 @@ export default function Staff({ onAdmin }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState(null)
+  const [canRecover, setCanRecover] = useState(false) // asked from the server; every active gate volunteer gets it
+  const [tab, setTab] = useState('scan')
 
   useEffect(() => {
     const onExpired = (e) => { if (e.detail === 'staff') setMe(null) }
@@ -25,6 +28,10 @@ export default function Staff({ onAdmin }) {
     return () => window.removeEventListener('km-auth-expired', onExpired)
   }, [])
   useEffect(() => { if (me) scannerMe('staff').then(setInfo).catch(() => {}) }, [me])
+  useEffect(() => {
+    if (!me) { setCanRecover(false); setTab('scan'); return }
+    recoveryAccess('staff').then((a) => setCanRecover(!!a.allowed)).catch(() => setCanRecover(false))
+  }, [me])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -68,7 +75,15 @@ export default function Staff({ onAdmin }) {
               <div className="truncate text-xs text-gold-300">{s ? `${fmtDate(s.event_date, lang)} · ${t(EVENT.sessions[s.slot.toLowerCase()].en, EVENT.sessions[s.slot.toLowerCase()].hi)}` : t('No session assigned', 'कोई सत्र आवंटित नहीं')}</div></div></div>
           <button onClick={async () => { await logout('staff'); setMe(null); setInfo(null) }} className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-maroon-800 shadow active:scale-95"><LogOut size={16} />{t('Logout', 'लॉगआउट')}</button>
         </div>
-        <Scanner kind="staff" />
+        {canRecover && (
+          <div role="tablist" className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm">
+            {[['scan', t('Scan pass', 'पास स्कैन'), ScanLine], ['recover', t('Find / Recover Pass', 'पास खोजें / पाएँ'), LifeBuoy]].map(([k, label, Icon]) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`staff-tab-${k}`}
+                className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold ${tab === k ? 'bg-maroon-800 text-gold-300 shadow' : 'text-slate-600'}`}><Icon size={17} />{label}</button>
+            ))}
+          </div>
+        )}
+        {tab === 'recover' && canRecover ? <PassRecovery kind="staff" /> : <Scanner kind="staff" />}
       </div>
     </div>
   )

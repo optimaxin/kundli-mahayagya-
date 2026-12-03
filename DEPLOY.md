@@ -133,6 +133,33 @@ cd backend
 .venv\Scripts\alembic upgrade head          # uses DATABASE_URL / MIGRATIONS_DATABASE_URL from backend/.env
 ```
 
+## Volunteer pass recovery ("Find / Recover Pass") — no database migration
+
+Staff-only help-desk tool: ADMIN and SUPERVISOR accounts get a **Find pass** tab in the admin console, and **every
+active gate volunteer (SCANNER) gets a Find / Recover Pass tab in the Staff Console automatically** (they can search,
+verify identity, view and download the existing pass; only ADMIN / SUPERVISOR can reissue). **No environment variable or
+email list is needed.** There is no
+schema change and no data migration**, so nothing needs to run against the database.
+
+Settings (Render environment; all optional, shown with their defaults):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RATE_LIMIT_RECOVERY_SEARCH` / `_SEARCH_HOURLY` | `20/minute` / `200/hour` | Searches per staff account (and per IP per minute) |
+| `RATE_LIMIT_RECOVERY_VERIFY` / `RATE_LIMIT_RECOVERY_PASS` | `10/minute` / `30/minute` | Identity checks / pass actions per account |
+| `RECOVERY_VERIFY_MAX_FAILURES`, `RECOVERY_VERIFY_LOCK_MINUTES` | `5`, `15` | Wrong checks per booking before it is locked |
+| `RECOVERY_GRANT_MINUTES` | `10` | How long a successful identity check unlocks the pass |
+
+Release order: (1) work on `feature/volunteer-pass-recovery`, open a pull request, do not push to `main`; (2) deploy the
+backend, then the frontend (the new tab calls `/api/v1/staff/pass-recovery/*`; an old backend simply returns 404, the tab
+then shows an error). `PASS_RECOVERY_SCANNER_EMAILS` no longer exists: do not add it, and delete it from Render if it was set (it is ignored).
+Rollback: redeploy the previous backend and frontend; nothing else was changed. Note the in-memory rate limiter is per
+process; use `RATE_LIMIT_BACKEND=redis` if the API runs more than one instance.
+
+If the RSVP branch (migration `0005`) is not merged into this one yet, nothing here conflicts: this branch adds no
+migration. Both branches edit `backend/app/api/router.py`, `frontend/src/lib/db.js` and `frontend/src/pages/Admin.jsx`;
+git will ask you to keep both sets of lines.
+
 ## Closing one session to new bookings
 
 The **14 December 2026 MORNING** session (08:00–11:00, session id 1) is closed to new bookings and shown to the

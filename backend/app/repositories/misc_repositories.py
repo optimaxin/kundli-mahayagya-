@@ -150,6 +150,19 @@ class IdempotencyRepository:
             .execution_options(synchronize_session=False)
         )
 
+    def registration_secret_for_booking(self, booking_id: int) -> str | None:
+        """Encrypted replay secret (the original QR token) of a booking's registration, if not yet purged."""
+        return self.db.scalars(
+            select(IdempotencyRecord.encrypted_secret)
+            .where(
+                IdempotencyRecord.scope == "registration",
+                IdempotencyRecord.resource_id == booking_id,
+                IdempotencyRecord.encrypted_secret.is_not(None),
+            )
+            .order_by(IdempotencyRecord.id.desc())
+            .limit(1)
+        ).first()
+
     def purge_secrets(self) -> int:
         """Drop encrypted replay secrets and expired records (run periodically)."""
         now = clock.now()

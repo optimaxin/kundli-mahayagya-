@@ -15,7 +15,12 @@ Offline snapshot / sync ingest          yes      yes        no
 Audit logs, staff user management       yes      no         no
 Integrity reconciliation                yes      no         no
 Scan / check-in (assigned session)      no       no         yes
+Find / Recover Pass (identity check)    yes      yes        yes
+Reissue a pass after that check         yes      yes        no
 =====================================  =====  ==========  =======
+
+Every ACTIVE gate volunteer (SCANNER) can use Find / Recover Pass; no per-email allowlist exists. Inactive accounts
+never get this far (``get_current_user`` rejects them on every request).
 """
 
 from __future__ import annotations
@@ -86,3 +91,15 @@ def request_context(request: Request, user: AdminUser | None = None) -> RequestC
 require_admin = require_roles(Role.ADMIN)
 require_staff = require_roles(Role.ADMIN, Role.SUPERVISOR)
 require_scanner = require_roles(Role.SCANNER)
+
+
+def can_recover_passes(user: AdminUser) -> bool:
+    """ADMIN, SUPERVISOR and every SCANNER (gate volunteer). Reissue is narrower, see ``PassRecoveryService.can_reissue``."""
+    return user.role in (Role.ADMIN.value, Role.SUPERVISOR.value, Role.SCANNER.value)
+
+
+def require_pass_recovery(user: AdminUser = Depends(get_current_user)) -> AdminUser:
+    """Backend gate for every Find / Recover Pass endpoint (the frontend only hides the tab)."""
+    if not can_recover_passes(user):
+        raise Forbidden("You do not have permission to perform this action")
+    return user

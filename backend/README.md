@@ -114,6 +114,7 @@ ruff check .                 # lint
 | `tests/integration/test_offline_sync.py` | Snapshot holds hashes only, LAN duplicate prevention across gates, idempotent sync and replay, conflict with online check-ins, cancelled-after-snapshot rejection |
 | `tests/security/test_security.py` | 401 on every staff endpoint, 403 by role, forged / `alg=none` / expired / role-escalated tokens, lockout, rate limits, security headers, CORS, production config guard, SQL injection, **no PII in logs**, no secrets in the repo, retryable 503 on DB outage |
 | `tests/integration/test_frontend_contract.py` | What the React frontend relies on: optional coordinator fields, member age/gender/relationship, 08–11 / 13–16 sessions, ±15 min window, manual pass-ID entry, staff scanning with an explicit session, manual entry, Kund map and per-session block, dashboard analytics, booking search/expand |
+| `tests/integration/test_pass_recovery.py` | Volunteer Find / Recover Pass: masked search, no existence oracle, staff-only and explicit gate-scanner authorisation, multiple bookings, identity check before any QR disclosure, lockout, the existing QR recovered and scannable, per-member check-in, reissue by supervisors only, no booking / capacity change, full audit trail without secrets, rate limits |
 | `tests/unit/test_units.py` | Validators, booking numbers, tokens, hashing, JWT, encryption, rate limiter, schemas |
 
 Load tests (k6) and their measured results: [loadtest/README.md](loadtest/README.md).

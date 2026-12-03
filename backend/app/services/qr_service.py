@@ -24,7 +24,7 @@ from app.core.errors import NotFound
 from app.models import Booking, QrPass
 from app.models.enums import BookingStatus, ReservationStatus
 from app.repositories.booking_repository import BookingRepository
-from app.repositories.misc_repositories import QrRepository
+from app.repositories.misc_repositories import IdempotencyRepository, QrRepository
 from app.services import session_service
 from app.services.audit_service import RequestContext, audit
 from app.utils.identifiers import mask_mobile
@@ -123,17 +123,20 @@ class QrService:
             raise NotFound("Pass not found or no longer valid", code="INVALID_QR")
         booking = found.booking
         assert booking is not None and found.qr_pass is not None
+        return self.pass_view(booking, found.qr_pass, security.token_from_qr_payload(token_or_payload))
+
+    def pass_view(self, booking: Booking, qr_pass: QrPass, token: str | None) -> dict[str, object]:
+        """The pass as shown to the family (names only; the QR payload when a token is supplied)."""
         reservations = self.bookings.reservations_detailed(booking.id)
-        token = security.token_from_qr_payload(token_or_payload)
         return {
             "booking_number": booking.booking_number,
             "booking_status": booking.status,
             "coordinator_name": booking.coordinator_name,
             "primary_mobile_masked": mask_mobile(booking.primary_mobile),
             "city": booking.city,
-            "pass_active": found.qr_pass.is_active,
-            "expires_at": found.qr_pass.expires_at,
-            "qr_payload": security.qr_payload_for(token),
+            "pass_active": qr_pass.is_active,
+            "expires_at": qr_pass.expires_at,
+            "qr_payload": security.qr_payload_for(token) if token else None,
             "created_at": booking.created_at,
             "member_count": booking.member_count,
             # Names only: the pass may be shared within the family, so no ages/contacts here.
@@ -153,6 +156,27 @@ class QrService:
                 for r in reservations
             ],
         }
+
+    def existing_token(self, booking: Booking) -> tuple[str | None, QrPass | None, str]:
+        """The family's EXISTING raw QR token, when it can still be proven to be the active pass's token.
+
+        Only SHA-256(token) is stored in ``qr_passes``, so the raw token cannot be read back from there. The one
+        place a copy survives is the encrypted replay secret of the booking's registration idempotency record
+        (kept for ``IDEMPOTENCY_TTL_HOURS``, then purged). A recovered token is returned only if its hash equals
+        the ACTIVE pass's hash, so a stale or replaced pass is never presented.
+
+        Returns ``(token, active_pass, reason)``; ``token`` is None (with a reason) when it cannot be recovered.
+        """
+        active = self.repo.active_for_booking(booking.id)
+        if active is None:
+            return None, None, "PASS_REVOKED"
+        if active.expires_at <= clock.now():
+            return None, active, "PASS_EXPIRED"
+        secret = IdempotencyRepository(self.db).registration_secret_for_booking(booking.id)
+        token = security.decrypt_secret(secret) if secret else None
+        if token and security.constant_time_equals(security.hash_token(token), active.token_hash):
+            return token, active, "OK"
+        return None, active, "TOKEN_NOT_RETAINED"
 
     def status_lookup(self, booking_number: str, mobile: str) -> dict[str, object]:
         booking = self.bookings.get_by_number(booking_number)

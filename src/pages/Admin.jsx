@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, List, ScanLine, Grid3x3, Settings, LogOut, Users, Armchair, DoorOpen, Percent, Download, Search, Check, Lock, Trash2, ChevronDown, Ban, UserCog, UserPlus, TrendingUp, Home, FileSpreadsheet, Mail, KeyRound } from 'lucide-react'
+import { LayoutDashboard, LifeBuoy, List, ScanLine, Grid3x3, Settings, LogOut, Users, Armchair, DoorOpen, Percent, Download, Search, Check, Lock, Trash2, ChevronDown, Ban, UserCog, UserPlus, TrendingUp, Home, FileSpreadsheet, Mail, KeyRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Staff from './Staff.jsx'
 import { useLang } from '../lib/lang.jsx'
 import { Btn, KundTag, Mandala, Om } from '../components/ui.jsx'
 import Scanner from '../components/Scanner.jsx'
+import PassRecovery from '../components/PassRecovery.jsx'
 import { Area, Columns, Donut, HBars, Heat, PAL, StackedBars } from '../components/charts.jsx'
 import {
   EVENT, ZONES, sectorOf, cancelBooking, addStaff, analytics, currentAuth, describeError, exportBookings, fmtDate, kundFamilies,
@@ -63,7 +64,7 @@ export default function Admin() {
   const isAdmin = auth.role === 'ADMIN'
   const tabs = [
     ['overview', t('Dashboard', 'डैशबोर्ड'), LayoutDashboard], ['bookings', t('Bookings', 'पंजीकरण'), List],
-    ['scan', t('Scanner', 'स्कैनर'), ScanLine], ['map', t('Kund map', 'कुंड मानचित्र'), Grid3x3],
+    ['scan', t('Scanner', 'स्कैनर'), ScanLine], ['recover', t('Find pass', 'पास खोजें'), LifeBuoy], ['map', t('Kund map', 'कुंड मानचित्र'), Grid3x3],
     ...(isAdmin ? [['staff', t('Volunteers', 'स्वयंसेवक'), UserCog], ['settings', t('Reports', 'रिपोर्ट'), Settings]] : []),
   ]
   return (
@@ -89,6 +90,7 @@ export default function Admin() {
         {tab === 'overview' && <Overview canExport={isAdmin} />}
         {tab === 'bookings' && <Bookings />}
         {tab === 'scan' && <AdminScanner />}
+        {tab === 'recover' && <PassRecovery kind="admin" />}
         {tab === 'map' && <KundMap />}
         {tab === 'staff' && isAdmin && <Volunteers />}
         {tab === 'settings' && isAdmin && <Reports />}

@@ -100,6 +100,12 @@ export function describeError(err, t = (en) => en) {
   if (err.code === 'REPORT_INVALID') return t('The downloaded file was incomplete. Please try again.', 'डाउनलोड की गई फ़ाइल अधूरी थी। कृपया पुनः प्रयास करें।')
   if (err.code === 'REPORT_BUSY') return t('Another report is being prepared. Please wait for it to finish.', 'दूसरी रिपोर्ट तैयार हो रही है। कृपया उसके पूरा होने तक प्रतीक्षा करें।')
   if (err.code === 'REPORT_EXPIRED') return t('The report file is no longer available. Please generate it again.', 'रिपोर्ट फ़ाइल अब उपलब्ध नहीं है। कृपया दोबारा बनाएँ।')
+  // Volunteer pass recovery
+  if (err.code === 'VERIFICATION_LOCKED') return t('Too many unsuccessful checks for this booking. Please ask a supervisor, or try again later.', 'इस बुकिंग के लिए बहुत अधिक असफल जाँच। कृपया सुपरवाइज़र से कहें, या बाद में पुनः प्रयास करें।')
+  if (err.code === 'RECOVERY_EXPIRED') return t('This step has timed out. Please search again.', 'यह चरण समाप्त हो गया है। कृपया दोबारा खोजें।')
+  if (err.code === 'RECOVERY_INVALID') return t('This step is no longer valid. Please search again.', 'यह चरण अब मान्य नहीं है। कृपया दोबारा खोजें।')
+  if (err.code === 'BOOKING_CANCELLED') return t('This booking is cancelled, so its pass cannot be recovered.', 'यह बुकिंग रद्द है, इसलिए इसका प्रवेश पत्र नहीं मिल सकता।')
+  if (err.code === 'PASS_NOT_RECOVERABLE') return t('The original pass cannot be recovered. It can be reissued instead.', 'मूल प्रवेश पत्र वापस नहीं मिल सकता। उसे दोबारा जारी किया जा सकता है।')
   if (err.status === 429) return t('Too many attempts. Please wait a minute and try again.', 'बहुत अधिक प्रयास। एक मिनट बाद पुनः प्रयास करें।')
   if (err.status === 503) return t('The system is busy. Please try again in a few seconds.', 'सिस्टम व्यस्त है। कुछ सेकंड बाद पुनः प्रयास करें।')
   return err.message
@@ -356,6 +362,24 @@ export async function recentScans(kind, n = 8) {
   return (await request(`/scanner/recent?limit=${n}`, { auth: kind })).data
 }
 export async function scannerMe(kind) { return (await request('/scanner/me', { auth: kind })).data }
+
+// ------------------------------------------------- volunteer pass recovery
+// Staff-only. kind: 'staff' (any active gate volunteer) or 'admin' (ADMIN / SUPERVISOR).
+// The server enforces access on every call; recoveryAccess only tells the UI whether to show the screen.
+const RECOVERY = '/staff/pass-recovery'
+export async function recoveryAccess(kind) { return (await request(`${RECOVERY}/access`, { auth: kind })).data }
+export async function recoverySearch(kind, mobile) { return (await request(`${RECOVERY}/search`, { method: 'POST', auth: kind, body: { mobile } })).data }
+export async function recoveryVerify(kind, body) { return (await request(`${RECOVERY}/verify`, { method: 'POST', auth: kind, body })).data }
+export async function recoveryPass(kind, grant) { return (await request(`${RECOVERY}/pass`, { method: 'POST', auth: kind, body: { grant } })).data }
+export async function recoveryReissue(kind, grant) { return (await request(`${RECOVERY}/reissue`, { method: 'POST', auth: kind, body: { grant, confirm: true } })).data }
+export async function downloadRecoveredPass(kind, grant, bookingNumber) {
+  const res = await request(`${RECOVERY}/pass/image`, { method: 'POST', auth: kind, body: { grant, format: 'png', scale: 10 }, raw: true })
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = `mahayagya-pass-${bookingNumber}.png`; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
 
 // ------------------------------------------------------------------ admin
 export async function analytics() { return (await request('/admin/analytics', { auth: 'admin' })).data }

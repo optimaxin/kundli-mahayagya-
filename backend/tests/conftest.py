@@ -68,7 +68,7 @@ FRESH_STATUS_OF_LOCKED_SESSION: dict[str, str] = {}
 TRANSACTIONAL_TABLES = [
     "attendance_checkins", "cancellation_events", "qr_passes", "booking_sessions", "family_members",
     "bookings", "idempotency_records", "audit_logs", "report_jobs", "admin_users",
-    "offline_checkin_events", "offline_roster_entries", "offline_sync_receipts",
+    "offline_checkin_events", "offline_roster_entries", "offline_sync_receipts", "event_rsvps",
 ]  # fmt: skip
 
 

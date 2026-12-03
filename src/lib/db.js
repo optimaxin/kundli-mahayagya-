@@ -100,6 +100,9 @@ export function describeError(err, t = (en) => en) {
   if (err.code === 'REPORT_INVALID') return t('The downloaded file was incomplete. Please try again.', 'डाउनलोड की गई फ़ाइल अधूरी थी। कृपया पुनः प्रयास करें।')
   if (err.code === 'REPORT_BUSY') return t('Another report is being prepared. Please wait for it to finish.', 'दूसरी रिपोर्ट तैयार हो रही है। कृपया उसके पूरा होने तक प्रतीक्षा करें।')
   if (err.code === 'REPORT_EXPIRED') return t('The report file is no longer available. Please generate it again.', 'रिपोर्ट फ़ाइल अब उपलब्ध नहीं है। कृपया दोबारा बनाएँ।')
+  // Event RSVPs
+  if (err.code === 'EVENT_NOT_FOUND') return t('This event could not be found.', 'यह कार्यक्रम नहीं मिला।')
+  if (err.code === 'IDEMPOTENCY_KEY_REUSED') return t('Your earlier answer was already received. Please reload the page and try again.', 'आपका पिछला उत्तर प्राप्त हो चुका है। कृपया पेज दोबारा खोलकर पुनः प्रयास करें।')
   if (err.status === 429) return t('Too many attempts. Please wait a minute and try again.', 'बहुत अधिक प्रयास। एक मिनट बाद पुनः प्रयास करें।')
   if (err.status === 503) return t('The system is busy. Please try again in a few seconds.', 'सिस्टम व्यस्त है। कुछ सेकंड बाद पुनः प्रयास करें।')
   return err.message
@@ -505,6 +508,39 @@ export async function downloadReport(id, fileName) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = fileName || 'mahayagya-report.xlsx'; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+// ------------------------------------------------------------ event RSVPs
+// An RSVP is only a statement of intent to attend one event day. It is stored by the backend in its own table
+// and never creates a Kund booking, a QR pass or an attendance record.
+// The event DATE is not sent: the server derives it from the event id.
+// A retry (network error / 503) re-sends the SAME Idempotency-Key, so it can never be stored twice.
+export async function submitEventRsvp({ eventId, response, name, mobile, age, members }, idempotencyKey = newKey()) {
+  const yes = response === 'YES'
+  const body = { event_id: eventId, response }
+  if (yes) Object.assign(body, { full_name: name.trim(), mobile_number: mobile, age: Number(age), member_count: Number(members) || 1 })
+  const { data } = await request('/event-rsvps', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey }, retries: 2 })
+  return data
+}
+
+// Organiser console (ADMIN / SUPERVISOR token). Personal details and the export are ADMIN-only on the server.
+export async function eventRsvpSummary() { return (await request('/admin/event-rsvps/summary', { auth: 'admin' })).data }
+export async function eventRsvpList({ eventId = '', response = '', page = 1, pageSize = 25 } = {}) {
+  const q = new URLSearchParams({ page, page_size: pageSize })
+  if (eventId) q.set('event_id', eventId)
+  if (response) q.set('response', response)
+  const json = await request(`/admin/event-rsvps?${q}`, { auth: 'admin' })
+  return { rows: json.data, total: json.meta?.total ?? json.data.length, totalPages: json.meta?.total_pages ?? 1 }
+}
+export async function downloadEventRsvps() {
+  const res = await request('/admin/event-rsvps/export', { auth: 'admin', raw: true, retries: 2 })
+  let blob
+  try { blob = await res.blob() } catch { throw new ApiError(0, 'NETWORK', 'Download was interrupted') }
+  if (!(res.headers.get('Content-Type') || '').includes(XLSX_TYPE) || blob.size < 500) throw new ApiError(502, 'REPORT_INVALID', 'The downloaded file is not a valid report')
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = 'event-rsvps.xlsx'; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 

@@ -33,6 +33,8 @@ GRANT INSERT, UPDATE ON bookings, family_members, booking_sessions, qr_passes,
                         offline_checkin_events, event_sessions TO mahayagya_app;
 GRANT INSERT ON attendance_checkins, audit_logs, cancellation_events,
                 offline_sync_receipts TO mahayagya_app;
+-- Event RSVPs (migration 0005): the API inserts answers and reads them for the organiser console. No UPDATE, no DELETE.
+GRANT INSERT ON event_rsvps TO mahayagya_app;
 -- Capacity rows: UPDATE is needed by the booking_sessions trigger (which runs
 -- as the invoking role). Direct changes are still rejected by the guard trigger.
 GRANT UPDATE (reserved_count, updated_at, is_blocked) ON kund_session_capacity TO mahayagya_app;

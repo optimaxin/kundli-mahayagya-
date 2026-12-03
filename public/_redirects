@@ -1,0 +1,2 @@
+# Cloudflare Pages: a plain /events/<day> link is served the app, which then opens the matching hash route.
+/events/*  /index.html  200

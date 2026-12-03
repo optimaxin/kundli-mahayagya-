@@ -84,6 +84,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN: str = "10/minute"
     RATE_LIMIT_PASS_LOOKUP: str = "10/minute"  # noqa: S105 - not a secret
     RATE_LIMIT_PUBLIC_READ: str = "120/minute"
+    # Public "will you attend?" answers for the three event pages (per client IP).
+    RATE_LIMIT_EVENT_RSVP: str = "20/minute"
     RATE_LIMIT_SCANNER: str = "600/minute"
     # Manual pass-ID entry at the gate (camera fallback) -- tighter limit per scanner.
     RATE_LIMIT_SCANNER_MANUAL: str = "60/minute"  # noqa: S105 - not a secret

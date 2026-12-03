@@ -1,19 +1,30 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Flame, MapPin, CalendarDays, Users, QrCode, Sunrise, Sunset, ChevronDown, HeartHandshake, Sparkles, ShieldCheck } from 'lucide-react'
+import { Flame, MapPin, CalendarDays, Users, QrCode, Sunrise, Sunset, ChevronDown, HeartHandshake, Sparkles, ShieldCheck, ArrowRight, Clock } from 'lucide-react'
 import { useLang } from '../lib/lang.jsx'
 import { Mandala, Divider, Btn } from '../components/ui.jsx'
 import { EVENT, fmtTime } from '../lib/db.js'
 import HeroCarousel from '../components/HeroCarousel.jsx'
+import { EVENTS, eventPath, eventDateText } from '../lib/events.js'
+
+// One look per event card, echoing the matching event page (cream sunburst / golden / maroon).
+const CARD_LOOK = {
+  '12-december-2026': { box: 'border-[#c99a2e]/70 bg-[#fff4d6] text-[#5a1220] [background-image:repeating-conic-gradient(from_-3.75deg_at_50%_30%,rgba(226,183,92,.34)_0_7.5deg,rgba(255,246,222,0)_7.5deg_15deg)]', day: 'text-[#b45f06]', chip: 'bg-[#7a1a2d] text-[#fbe6a2]', cta: 'text-[#7a1a2d]' },
+  '13-december-2026': { box: 'border-[#7a1a2d]/70 bg-gradient-to-br from-[#ffe266] to-[#e8900c] text-[#4a0e1b]', day: 'text-[#7a1a2d]', chip: 'bg-[#7a1a2d] text-[#ffe27a]', cta: 'text-[#5a1122]' },
+  '14-december-2026': { box: 'border-[#c99a2e]/80 bg-gradient-to-br from-[#70192b] to-[#2a070e] text-[#f6e7bd]', day: 'text-[#e5b94a]', chip: 'bg-[#e5b94a] text-[#4a0f19]', cta: 'text-[#f2d27a]' },
+}
 
 // 8:00-11:00 -> '8–11 AM' (fits small phones)
 const short = (k) => { const [a, b] = [EVENT.sessions[k].start, EVENT.sessions[k].end].map((x) => +x.slice(0, 2)); const h = (n) => ((n + 11) % 12) + 1; return `${h(a)}–${h(b)} ${b < 12 ? 'AM' : 'PM'}` }
 const up = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0 } }
-const Reveal = ({ children, delay = 0, className = '' }) => (
-  <motion.div variants={up} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-60px' }} transition={{ duration: .6, delay }} className={className}>
-    {children}
-  </motion.div>
-)
+const Reveal = ({ children, delay = 0, className = '', as = 'div' }) => {
+  const Tag = motion[as]
+  return (
+    <Tag variants={up} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-60px' }} transition={{ duration: .6, delay }} className={className}>
+      {children}
+    </Tag>
+  )
+}
 
 export default function Home() {
   const { t } = useLang()
@@ -78,6 +89,39 @@ export default function Home() {
             </Reveal>
           ))}
         </div>
+      </section>
+
+      {/* EVENTS: the three ceremonial days before the Kund sessions open (each has its own page and RSVP) */}
+      <section className="mx-auto mt-20 max-w-6xl px-4" aria-labelledby="home-events" id="events">
+        <Reveal className="text-center">
+          <h2 id="home-events" className="font-display text-3xl text-maroon-900 md:text-5xl">{t('Mahayagya Events', 'महायज्ञ के कार्यक्रम')}</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-stone-600 md:text-base">{t('Three special days to begin the Mahayagya (12–22 December 2026). Open a day to see the details and tell us if you can attend.', 'महायज्ञ (12–22 दिसम्बर 2026) के शुभारम्भ के तीन विशेष दिन। किसी भी दिन को खोलकर विवरण देखें और अपनी उपस्थिति बताएँ।')}</p>
+          <Divider className="mt-3" />
+        </Reveal>
+        <ul className="mt-8 grid list-none gap-4 p-0 md:grid-cols-3" data-testid="home-event-cards">
+          {EVENTS.map((e, i) => {
+            const look = CARD_LOOK[e.id]
+            return (
+              <Reveal as="li" key={e.id} delay={i * .1} className="h-full">
+                <Link to={eventPath(e.id)} aria-label={`${t(e.title.en, e.title.hi)}, ${eventDateText(e, t)}`} className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border-2 p-5 shadow-[0_14px_34px_-16px_rgba(67,13,25,.55)] transition hover:-translate-y-1 hover:shadow-[0_22px_40px_-16px_rgba(67,13,25,.65)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${look.box}`}>
+                  <div className="flex items-center gap-4">
+                    <span className={`font-display text-[4.25rem] leading-none ${look.day}`} aria-hidden>{e.day}</span>
+                    <span className="min-w-0 leading-snug">
+                      <span className="block text-lg font-bold">{t(e.month.en, e.month.hi)} {e.year}</span>
+                      <span className="block text-sm font-semibold opacity-85">{t(e.weekday.en, e.weekday.hi)} · {t(e.tithi.en, e.tithi.hi)}</span>
+                    </span>
+                  </div>
+                  <h3 className="font-display mt-4 text-2xl leading-snug">{t(e.title.en, e.title.hi)}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed opacity-90">{t(e.card.en, e.card.hi)}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${look.chip}`}><Clock size={14} aria-hidden />{t(e.time.en, e.time.hi)}</span>
+                    <span className={`inline-flex items-center gap-1.5 text-sm font-extrabold ${look.cta}`}>{t('Details & RSVP', 'विवरण व उपस्थिति')}<ArrowRight size={16} aria-hidden className="transition group-hover:translate-x-1" /></span>
+                  </div>
+                </Link>
+              </Reveal>
+            )
+          })}
+        </ul>
       </section>
 
       {/* GURUS */}

@@ -4,6 +4,7 @@ from app.api.v1 import (
     admin,
     auth,
     bookings,
+    event_rsvps,
     health,
     offline,
     pass_recovery,
@@ -28,4 +29,6 @@ api_router.include_router(scanner.router)
 api_router.include_router(scanner.checkins_router)
 api_router.include_router(admin.router)
 api_router.include_router(reports.router)
+api_router.include_router(event_rsvps.router)
+api_router.include_router(event_rsvps.admin_router)
 api_router.include_router(offline.router)

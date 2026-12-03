@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, LifeBuoy, List, ScanLine, Grid3x3, Settings, LogOut, Users, Armchair, DoorOpen, Percent, Download, Search, Check, Lock, Trash2, ChevronDown, Ban, UserCog, UserPlus, TrendingUp, Home, FileSpreadsheet, Mail, KeyRound } from 'lucide-react'
+import { LayoutDashboard, LifeBuoy, List, ScanLine, Grid3x3, Settings, LogOut, Users, Armchair, DoorOpen, Percent, Download, Search, Check, Lock, Trash2, ChevronDown, Ban, UserCog, UserPlus, TrendingUp, Home, FileSpreadsheet, Mail, KeyRound, CalendarCheck, UserCheck, UserX, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Staff from './Staff.jsx'
 import { useLang } from '../lib/lang.jsx'
 import { Btn, KundTag, Mandala, Om } from '../components/ui.jsx'
 import Scanner from '../components/Scanner.jsx'
+import { EVENTS } from '../lib/events.js'
 import PassRecovery from '../components/PassRecovery.jsx'
 import { Area, Columns, Donut, HBars, Heat, PAL, StackedBars } from '../components/charts.jsx'
 import {
   EVENT, ZONES, sectorOf, cancelBooking, addStaff, analytics, currentAuth, describeError, exportBookings, fmtDate, kundFamilies,
   kundMap, signIn, logout, markEntered, removeStaff, activateStaff, resetStaffPassword, generateAndDownloadReport,
-  searchBookings, sessionCapacity, slotOf,
+  searchBookings, sessionCapacity, slotOf, eventRsvpSummary, eventRsvpList, downloadEventRsvps,
   slotWindow, staffList, toggleBlock, updateStaff, usePoll, zoneRange,
 } from '../lib/db.js'
 
@@ -65,6 +66,7 @@ export default function Admin() {
   const tabs = [
     ['overview', t('Dashboard', 'डैशबोर्ड'), LayoutDashboard], ['bookings', t('Bookings', 'पंजीकरण'), List],
     ['scan', t('Scanner', 'स्कैनर'), ScanLine], ['recover', t('Find pass', 'पास खोजें'), LifeBuoy], ['map', t('Kund map', 'कुंड मानचित्र'), Grid3x3],
+    ['rsvp', t('Event RSVPs', 'कार्यक्रम RSVP'), CalendarCheck],
     ...(isAdmin ? [['staff', t('Volunteers', 'स्वयंसेवक'), UserCog], ['settings', t('Reports', 'रिपोर्ट'), Settings]] : []),
   ]
   return (
@@ -92,6 +94,7 @@ export default function Admin() {
         {tab === 'scan' && <AdminScanner />}
         {tab === 'recover' && <PassRecovery kind="admin" />}
         {tab === 'map' && <KundMap />}
+        {tab === 'rsvp' && <EventRsvps isAdmin={isAdmin} />}
         {tab === 'staff' && isAdmin && <Volunteers />}
         {tab === 'settings' && isAdmin && <Reports />}
       </main>
@@ -476,6 +479,97 @@ function Volunteers() {
 // "Excel रिपोर्ट डाउनलोड करें": generates the 7-sheet workbook on the server and downloads it.
 // Loading starts at the click, the button stays disabled until the request ends (success or failure), and
 // a second click while a report is running is ignored (the API layer also refuses duplicate requests).
+// "Will you attend?" answers from the three event pages (12-14 Dec). Intent only: not bookings, no capacity, no QR.
+// Everyone with a console login sees the counts; names and mobile numbers, and the Excel export, are ADMIN-only
+// (the server enforces the same rule).
+function EventRsvps({ isAdmin }) {
+  const { t, lang } = useLang()
+  const [sum, reloadSum, sumError] = usePoll(eventRsvpSummary, 30000)
+  const [event, setEvent] = useState('')
+  const [resp, setResp] = useState('')
+  const [page, setPage] = useState(1)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(null)
+  useEffect(() => setPage(1), [event, resp])
+  const [list, , listError] = usePoll(() => (isAdmin ? eventRsvpList({ eventId: event, response: resp, page, pageSize: 25 }) : Promise.resolve(null)), 0, [event, resp, page, isAdmin])
+  const totals = sum?.totals
+  const eventTitle = (id) => { const e = EVENTS.find((x) => x.id === id); return e ? `${e.day} ${t(e.month.en, e.month.hi)} · ${t(e.title.en, e.title.hi)}` : id }
+  const doExport = async () => {
+    setExporting(true); setExportError(null)
+    try { await downloadEventRsvps() } catch (x) { setExportError(x) } finally { setExporting(false) }
+  }
+  return (
+    <>
+      <H
+        sub={t('Intention to attend only. These are not Kund bookings: no seats are reserved and no QR passes are issued.', 'केवल उपस्थिति की सूचना। ये कुंड बुकिंग नहीं हैं: कोई आसन आरक्षित नहीं होता और कोई QR पास नहीं बनता।')}
+        right={isAdmin && <Btn variant="ghost" onClick={doExport} disabled={exporting} className="min-h-11 px-4 text-sm"><FileSpreadsheet size={16} />{exporting ? t('Preparing…', 'तैयार हो रहा है…') : t('Export Excel', 'Excel निकालें')}</Btn>}
+      >{t('Event RSVPs', 'कार्यक्रम RSVP')}</H>
+      <ErrorNote error={sumError || listError || exportError} />
+      {!sum && !sumError && <Loading />}
+      {sum && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <Kpi icon={ClipboardList} label={t('Total responses', 'कुल उत्तर')} value={nf(totals.total_responses)} color="#475569" />
+            <Kpi icon={UserCheck} label={t('YES · families', 'हाँ · परिवार')} value={nf(totals.yes_count)} color="#059669" />
+            <Kpi icon={UserX} label={t('NO', 'नहीं')} value={nf(totals.no_count)} color="#7a1a2d" />
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-3" data-testid="rsvp-per-event">
+            {sum.events.map((e) => (
+              <Card key={e.event_id} title={`${fmtDate(e.event_date, lang, { weekday: 'short', day: 'numeric', month: 'short' })} · ${t(e.title_en.split(' (')[0], e.title_hi)}`}>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <dt className="text-slate-500">{t('YES (families)', 'हाँ (परिवार)')}</dt><dd className="text-right font-bold tabular-nums text-emerald-600">{nf(e.yes_count)}</dd>
+                  <dt className="text-slate-500">{t('NO', 'नहीं')}</dt><dd className="text-right font-bold tabular-nums text-maroon-700">{nf(e.no_count)}</dd>
+                  <dt className="text-slate-500">{t('Total responses', 'कुल उत्तर')}</dt><dd className="text-right font-bold tabular-nums">{nf(e.total_responses)}</dd>
+                </dl>
+              </Card>
+            ))}
+          </div>
+          <button onClick={reloadSum} className="mt-2 min-h-11 text-xs font-semibold text-slate-500 underline">{t('Refresh', 'ताज़ा करें')}</button>
+        </>
+      )}
+
+      {isAdmin ? (
+        <Card className="mt-4" title={t('Individual responses', 'व्यक्तिगत उत्तर')} sub={list ? `${nf(list.total)} ${t('responses', 'उत्तर')}` : ''}
+          right={<div className="flex flex-wrap gap-2">
+            <Sel value={event} onChange={(e) => setEvent(e.target.value)} aria-label={t('Event', 'कार्यक्रम')}><option value="">{t('All events', 'सभी कार्यक्रम')}</option>{EVENTS.map((e) => <option key={e.id} value={e.id}>{eventTitle(e.id)}</option>)}</Sel>
+            <Sel value={resp} onChange={(e) => setResp(e.target.value)} aria-label={t('Answer', 'उत्तर')}><option value="">{t('YES and NO', 'हाँ और नहीं')}</option><option value="YES">{t('YES only', 'केवल हाँ')}</option><option value="NO">{t('NO only', 'केवल नहीं')}</option></Sel>
+          </div>}>
+          {!list && !listError && <Loading />}
+          {list && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm" data-testid="rsvp-table">
+                <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wider text-slate-500"><th className="py-2 pr-3">{t('Event', 'कार्यक्रम')}</th><th className="pr-3">{t('Answer', 'उत्तर')}</th><th className="pr-3">{t('Name', 'नाम')}</th><th className="pr-3">{t('Mobile', 'मोबाइल')}</th><th className="pr-3 text-right">{t('Age', 'आयु')}</th><th>{t('Received', 'प्राप्त')}</th></tr></thead>
+                <tbody>
+                  {list.rows.map((r) => (
+                    <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                      <td className="py-2.5 pr-3 font-semibold">{fmtDate(r.event_date, lang, { day: 'numeric', month: 'short' })}</td>
+                      <td className="pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.response === 'YES' ? 'bg-emerald-100 text-emerald-700' : 'bg-maroon-50 text-maroon-700'}`}>{r.response === 'YES' ? t('YES', 'हाँ') : t('NO', 'नहीं')}</span></td>
+                      <td className="max-w-56 pr-3 [overflow-wrap:anywhere]">{r.full_name || '–'}</td>
+                      <td className="pr-3 tabular-nums">{r.mobile_number ? `+91 ${r.mobile_number}` : '–'}</td>
+                      <td className="pr-3 text-right tabular-nums">{r.age ?? '–'}</td>
+                      <td className="whitespace-nowrap text-slate-500">{new Date(r.created_at).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!list.rows.length && <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t('No responses yet', 'अभी कोई उत्तर नहीं')}</div>}
+              {list.totalPages > 1 && (
+                <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+                  <Btn variant="ghost" className="min-h-10 px-4 text-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t('Previous', 'पिछला')}</Btn>
+                  <span className="text-slate-500">{page} / {list.totalPages}</span>
+                  <Btn variant="ghost" className="min-h-10 px-4 text-sm" disabled={page >= list.totalPages} onClick={() => setPage((p) => p + 1)}>{t('Next', 'अगला')}</Btn>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      ) : (
+        <p className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{t('Names, mobile numbers and the Excel export are visible to administrators only.', 'नाम, मोबाइल नंबर और Excel निर्यात केवल एडमिन देख सकते हैं।')}</p>
+      )}
+    </>
+  )
+}
+
 function ExcelReportButton({ type = 'FINAL', date = null, label, variant, className = '' }) {
   const { t } = useLang()
   const [state, setState] = useState('idle')

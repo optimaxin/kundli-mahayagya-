@@ -133,13 +133,57 @@ cd backend
 .venv\Scripts\alembic upgrade head          # uses DATABASE_URL / MIGRATIONS_DATABASE_URL from backend/.env
 ```
 
+## Event pages and RSVP (12, 13, 14 December) — migration 0005
+
+Three event pages (`/#/events/12-december-2026`, `…13…`, `…14…`) each carry a "will you attend?" RSVP. Answers are
+stored in one NEW table, `event_rsvps` (Alembic revision `0005`). The migration is **additive**: it creates the
+table, its constraints and indexes, enables row level security and grants nothing to `anon`. It does not touch any
+booking, QR, check-in, capacity or session table, and an RSVP never creates a booking, a QR pass or attendance.
+
+> **Warning: `backend/.env` points at the production database.** Alembic, the API and the seed scripts all read
+> it from the current folder. When testing locally use the Docker database and override the variables
+> (`DATABASE_URL`, `MIGRATIONS_DATABASE_URL`, `TEST_DATABASE_URL`), e.g. in PowerShell:
+> `$env:DATABASE_URL='postgresql+psycopg://mahayagya:mahayagya@localhost:5432/mahayagya'` (same for the other two)
+> before running `alembic`, `uvicorn` or `pytest`. Check with `alembic current` that you are where you think you are.
+
+### Release order (nothing here deploys itself)
+
+1. Work stays on the branch `feature/event-pages-rsvp`. Open a pull request; do not push to `main`.
+2. Back up first: Supabase Dashboard → Database → Backups (or `pg_dump`). The migration adds one table, but a
+   backup is the rule before any production schema change.
+3. Apply the migration from a machine that can reach Supabase, **before** the new backend is deployed (the old
+   backend ignores the new table, so this order is safe in both directions):
+   ```powershell
+   cd backend
+   python -m alembic current        # expect 0004
+   python -m alembic upgrade head   # runs 0005 only: CREATE TABLE event_rsvps ...
+   python -m alembic current        # expect 0005 (head)
+   ```
+4. Deploy the backend (Render). Optional: set `RATE_LIMIT_EVENT_RSVP` (default `20/minute` per client).
+5. Deploy the frontend (Cloudflare Pages). `public/_redirects` is included so a plain `/events/<day>` link also
+   opens the page (the app itself uses `/#/` routes).
+6. Smoke test: open each of the three pages, answer NO on one, YES on another with a test number, then log in to
+   `/#/admin` → **Event RSVPs** and check the counts, the table and the Excel export. Delete nothing by hand: the
+   test rows are removed with the rollback below, or leave them out of any report by filtering on your test number.
+
+### Rollback
+
+* **Code only** (keep the table and its data): redeploy the previous frontend and backend. The extra table is
+  harmless to the old code.
+* **Remove the table** (this DELETES every RSVP): first download **Event RSVPs → Export Excel** from the admin
+  console, then `python -m alembic downgrade 0004` (drops `event_rsvps` only; nothing else changes). Confirm with
+  `python -m alembic current` (expect `0004`). Re-applying later is `alembic upgrade head`.
+
+If you use the optional least-privilege role (`backend/scripts/sql/least_privilege.sql`), re-run that script once
+so `mahayagya_app` gets `INSERT` on `event_rsvps` (the migration also does this itself when the role exists).
+
 ## Volunteer pass recovery ("Find / Recover Pass") — no database migration
 
 Staff-only help-desk tool: ADMIN and SUPERVISOR accounts get a **Find pass** tab in the admin console, and **every
 active gate volunteer (SCANNER) gets a Find / Recover Pass tab in the Staff Console automatically** (they can search,
 verify identity, view and download the existing pass; only ADMIN / SUPERVISOR can reissue). **No environment variable or
-email list is needed.** There is no
-schema change and no data migration**, so nothing needs to run against the database.
+email list is needed.** There is **no schema change and no data migration**, so nothing needs to run against the
+database.
 
 Settings (Render environment; all optional, shown with their defaults):
 
@@ -156,9 +200,8 @@ then shows an error). `PASS_RECOVERY_SCANNER_EMAILS` no longer exists: do not ad
 Rollback: redeploy the previous backend and frontend; nothing else was changed. Note the in-memory rate limiter is per
 process; use `RATE_LIMIT_BACKEND=redis` if the API runs more than one instance.
 
-If the RSVP branch (migration `0005`) is not merged into this one yet, nothing here conflicts: this branch adds no
-migration. Both branches edit `backend/app/api/router.py`, `frontend/src/lib/db.js` and `frontend/src/pages/Admin.jsx`;
-git will ask you to keep both sets of lines.
+Find / Recover Pass adds no migration of its own. It shares `backend/app/api/router.py`, `src/lib/db.js` and
+`src/pages/Admin.jsx` with the RSVP feature above; both are merged into `main` together with the carousel.
 
 ## Closing one session to new bookings
 

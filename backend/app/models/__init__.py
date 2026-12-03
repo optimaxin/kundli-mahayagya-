@@ -3,6 +3,7 @@
 from app.models.base import Base
 from app.models.booking import Booking, BookingSession, FamilyMember
 from app.models.event import EventSession, Kund, KundSessionCapacity
+from app.models.event_rsvp import EventRsvp
 from app.models.offline import OfflineCheckinEvent, OfflineRosterEntry, OfflineSyncReceipt
 from app.models.operations import (
     AdminUser,
@@ -22,6 +23,7 @@ __all__ = [
     "Booking",
     "BookingSession",
     "CancellationEvent",
+    "EventRsvp",
     "EventSession",
     "FamilyMember",
     "IdempotencyRecord",

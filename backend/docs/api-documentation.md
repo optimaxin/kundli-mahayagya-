@@ -62,6 +62,9 @@ last 30 min; scanner tokens last 8 h.
 | `GET /offline/snapshot/{id}`, `POST /offline/sync/checkins` | | | ✓ | ✓ |
 | `PATCH /sessions/{id}`, `/admin/users*`, `/admin/audit-logs`, `/admin/integrity`, `/admin/maintenance/*` | | | | ✓ |
 | `POST /offline/local/*` (venue node only) | | ✓ | | |
+| `POST /event-rsvps` (answer on an event page) | ✓ | ✓ | ✓ | ✓ |
+| `GET /admin/event-rsvps/summary` (counts only) | | | ✓ | ✓ |
+| `GET /admin/event-rsvps`, `GET /admin/event-rsvps/export` (names and mobile numbers) | | | | ✓ |
 | `GET /staff/pass-recovery/access` | | ✓ | ✓ | ✓ |
 | `POST /staff/pass-recovery/search`, `/verify`, `/pass`, `/pass/image` (Find / Recover Pass) | | ✓ (cannot reissue) | ✓ | ✓ |
 | `POST /staff/pass-recovery/reissue` | | | ✓ | ✓ |
@@ -258,6 +261,30 @@ Staff accounts are created only by an ADMIN through this API, or with the
 `python -m scripts.create_admin` CLI for the very first ADMIN. There is no public registration
 endpoint for staff.
 * `GET /reports/summary?report_date=`: the same session-wise numbers as JSON.
+
+### Event RSVPs (12, 13, 14 December pages)
+
+These endpoints are separate from Kund bookings: they never create a booking, reserve capacity, issue a QR
+pass or record attendance.
+
+* `POST /event-rsvps` (public, rate limited by `RATE_LIMIT_EVENT_RSVP`, default 20/minute per client).
+  **Requires an `Idempotency-Key` header** (8-128 chars of letters, digits, `-_:.`). Body:
+  * YES: `{"event_id": "13-december-2026", "response": "YES", "full_name": "...", "mobile_number": "9876543210",
+    "age": 45, "member_count": 3}` (`member_count` optional, default 1, max 20).
+  * NO: `{"event_id": "13-december-2026", "response": "NO"}`. Name, mobile, age and member count are rejected
+    for a NO.
+
+  The event **date is derived on the server** from `event_id`; sending `event_date` is rejected (unknown field).
+  `201` with `{event_id, event_date, response}` and no personal data. The same key with the same answer
+  replays as `200` with `Idempotent-Replayed: true`. A repeat YES from the same mobile for the same event
+  returns the same success reply and stores nothing new, so the endpoint cannot be used to find out which numbers
+  have already answered. Errors: `400 IDEMPOTENCY_KEY_REQUIRED | IDEMPOTENCY_KEY_INVALID`,
+  `404 EVENT_NOT_FOUND`, `409 IDEMPOTENCY_KEY_REUSED` (same key, different answer), `422` validation, `429`.
+* `GET /admin/event-rsvps/summary` (SUPERVISOR or ADMIN): per event and in total, `yes_count`, `no_count`,
+  `total_responses`, `expected_attendees` (sum of the stated head-counts of YES answers).
+* `GET /admin/event-rsvps?event_id=&response=YES|NO&page=&page_size=` (ADMIN): individual answers, newest first.
+* `GET /admin/event-rsvps/export` (ADMIN): `event-rsvps.xlsx` (streamed, `Cache-Control: no-store`, audited as
+  `EVENT_RSVPS_EXPORTED`).
 
 ### Find / Recover Pass (staff only)
 

@@ -1,0 +1,117 @@
+/* Event pages (12 / 13 / 14 December 2026). Three looks, all built from CSS + inline SVG (no poster images):
+     .ev-a  cream + light gold, radial sunburst, maroon & gold frame      (12 Dec)
+     .ev-b  rich yellow-gold, maroon banner, kalash and marigolds         (13 Dec)
+     .ev-c  deep maroon + antique gold, mandala texture, yajna timeline   (14 Dec)
+   Hindi needs generous line-height (matras), no letter-spacing, and wrapping at word boundaries. */
+
+.ev-page { position: relative; isolation: isolate; overflow-x: clip; font-family: "Hind", "Outfit", system-ui, sans-serif; }
+.ev-page * { min-width: 0; }
+.ev-display { font-family: "Cinzel", "Yatra One", serif; font-weight: 700; letter-spacing: .02em; text-wrap: balance; overflow-wrap: break-word; }
+html[lang="hi"] .ev-display { font-family: "Rozha One", "Yatra One", "Hind", serif; font-weight: 400; line-height: 1.3; letter-spacing: normal; }
+.ev-text { overflow-wrap: break-word; text-wrap: pretty; }
+html[lang="hi"] .ev-text { line-height: 1.6; }
+
+@keyframes ev-flicker { 0%,100% { transform: scale(1) rotate(-1deg); } 50% { transform: scale(1.05,.95) rotate(1.4deg); } }
+.ev-flicker { transform-origin: 50% 92%; transform-box: fill-box; animation: ev-flicker 2.4s ease-in-out infinite; }
+.ev-flicker-2 { animation-duration: 1.7s; animation-direction: reverse; }
+@keyframes ev-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ev-rise { animation: ev-rise .7s ease-out both; }
+@keyframes ev-drift { to { transform: rotate(360deg); } }
+.ev-drift { animation: ev-drift 240s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ev-flicker, .ev-rise, .ev-drift { animation: none; } }
+
+/* ================= RSVP card (shared by all three pages, themed by data-tone) ================= */
+.ev-rsvp { --rs-surface: #fffaf0; --rs-ink: #3d1220; --rs-accent: #7a1a2d; --rs-line: #e2c586; --rs-chip: #f8ebc6; --rs-ok: #15803d;
+  --rs-head-bg: linear-gradient(180deg, #7a1a2d, #561020); --rs-head-ink: #f6dc8a; --rs-frame: #c99a2e; color: var(--rs-ink); }
+.ev-rsvp[data-tone="gold"] { --rs-surface: #fffbe8; --rs-frame: #7a1a2d; --rs-line: #e6b94a; }
+.ev-rsvp[data-tone="night"] { --rs-surface: #fff7e2; --rs-frame: #e5b94a; --rs-head-bg: linear-gradient(180deg, #4a0f19, #2a070e); }
+.ev-rsvp-card { overflow: hidden; border-radius: 1.5rem; background: var(--rs-surface); border: 2px solid var(--rs-frame); box-shadow: 0 0 0 5px rgba(255, 255, 255, .35), 0 30px 60px -28px rgba(30, 5, 10, .65); }
+.ev-rsvp-head { display: flex; align-items: center; justify-content: center; gap: .55rem; padding: .7rem 1rem; text-align: center; font-weight: 700; font-size: .95rem; line-height: 1.4; background: var(--rs-head-bg); color: var(--rs-head-ink); }
+.ev-rsvp-title { text-align: center; font-family: "Cinzel", "Yatra One", serif; font-weight: 700; color: var(--rs-accent); font-size: clamp(1.2rem, 4.8vw, 1.7rem); line-height: 1.35; text-wrap: balance; }
+html[lang="hi"] .ev-rsvp-title { font-family: "Rozha One", "Yatra One", serif; font-weight: 400; line-height: 1.45; }
+
+.ev-choice { display: flex; align-items: center; gap: .8rem; min-height: 4.25rem; width: 100%; padding: .85rem 1.05rem; text-align: left; font-size: 1rem; font-weight: 700; line-height: 1.5; color: var(--rs-ink);
+  background: #fff; border: 2px solid var(--rs-line); border-radius: 1rem; cursor: pointer; transition: border-color .15s, background .15s, transform .1s, box-shadow .15s; }
+.ev-choice:hover:not(:disabled) { box-shadow: 0 8px 20px -12px rgba(60, 10, 20, .5); transform: translateY(-1px); }
+.ev-choice:active:not(:disabled) { transform: scale(.985); }
+.ev-choice:disabled { opacity: .6; cursor: not-allowed; }
+.ev-choice:focus-visible, .ev-submit:focus-visible, .ev-link:focus-visible, .ev-input:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.ev-choice-mark { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 9999px; font-size: 1rem; font-weight: 800; background: var(--rs-chip); color: var(--rs-accent); }
+.ev-choice-yes:hover:not(:disabled), .ev-choice-yes[aria-pressed="true"] { border-color: #16a34a; }
+.ev-choice-yes[aria-pressed="true"] { background: #ecfdf3; }
+.ev-choice-yes[aria-pressed="true"] .ev-choice-mark { background: #16a34a; color: #fff; }
+.ev-choice-no:hover:not(:disabled), .ev-choice-no[aria-pressed="true"] { border-color: var(--rs-accent); }
+.ev-choice-no[aria-pressed="true"] { background: var(--rs-chip); }
+
+.ev-input { width: 100%; min-height: 3.1rem; padding: 0 .9rem; font-size: 16px; /* 16px stops iOS zooming into the field */ color: #2b1a14; background: #fff; border: 1.5px solid var(--rs-line); border-radius: .8rem; outline: none; transition: border-color .15s, box-shadow .15s; }
+.ev-input::placeholder { color: #9a8a80; }
+.ev-input:focus { border-color: var(--rs-accent); box-shadow: 0 0 0 4px rgba(201, 154, 46, .28); }
+.ev-input[aria-invalid="true"] { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+.ev-input:disabled { background: #f5efe2; }
+.ev-error { color: #b91c1c; font-size: .82rem; font-weight: 600; line-height: 1.45; }
+.ev-submit { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; min-height: 3.4rem; padding: .6rem 1.2rem; text-align: center; font-weight: 800; font-size: 1.02rem; line-height: 1.35; color: #f9e29a; text-decoration: none;
+  background: linear-gradient(180deg, #8f2238, #5a1122); border: 1px solid #c99a2e; border-radius: .95rem; box-shadow: 0 10px 22px -10px rgba(90, 17, 34, .75), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; transition: filter .15s, transform .1s; }
+.ev-submit:hover:not(:disabled) { filter: brightness(1.12); }
+.ev-submit:active:not(:disabled) { transform: scale(.985); }
+.ev-submit:disabled { opacity: .65; cursor: wait; }
+.ev-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 .5rem; background: none; border: 0; font: inherit; font-weight: 700; font-size: .92rem; color: var(--rs-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ================= shared "event facts" block + other-days navigation ================= */
+.ev-facts { display: grid; gap: .65rem; }
+.ev-fact { display: flex; gap: .85rem; align-items: flex-start; padding: .85rem 1rem; border-radius: 1rem; }
+.ev-fact-ico { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .8rem; }
+.ev-fact-label { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+html[lang="hi"] .ev-fact-label { letter-spacing: normal; text-transform: none; font-size: .78rem; }
+.ev-fact-value { font-weight: 700; line-height: 1.5; font-size: 1rem; overflow-wrap: break-word; }
+.ev-day-link { display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-height: 4.25rem; padding: .75rem 1rem; border-radius: 1rem; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.ev-day-link:hover { transform: translateY(-2px); }
+.ev-day-link:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+/* ================= A: 12 December, cream sunburst ================= */
+.ev-a { color: #5a1220; background-color: #fff4d6;
+  background-image: radial-gradient(ellipse 70% 38% at 50% 0%, rgba(255, 252, 240, .98), rgba(255, 252, 240, 0) 70%),
+    repeating-conic-gradient(from -3.75deg at 50% 24%, rgba(226, 183, 92, .34) 0 7.5deg, rgba(255, 246, 222, 0) 7.5deg 15deg); }
+.ev-a-frame { position: relative; margin: clamp(6px, 2vw, 22px); padding: clamp(14px, 3.6vw, 40px) clamp(10px, 3vw, 36px); border: 2px solid #c99a2e; border-radius: 4px; }
+.ev-a-frame::before { content: ""; position: absolute; inset: 6px; border: 1px solid rgba(122, 26, 45, .55); border-radius: 2px; pointer-events: none; }
+.ev-a-frame::after { content: ""; position: absolute; inset: 10px; border: 1px dashed rgba(201, 154, 46, .55); pointer-events: none; }
+.ev-a-medallion { position: relative; flex: none; border-radius: 9999px; padding: 5px; background: linear-gradient(135deg, #f2d27a, #b8801c 55%, #f2d27a); box-shadow: 0 10px 26px -10px rgba(90, 17, 34, .55); }
+.ev-a-medallion > span { display: block; overflow: hidden; border-radius: 9999px; border: 5px solid #7a1a2d; background: #7a1a2d; }
+.ev-a-medallion img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ev-a-title-shadow { color: #7a1a2d; text-shadow: 2px 2px 0 rgba(226, 183, 92, .85); }
+.ev-a-day { color: #b45f06; text-shadow: 3px 3px 0 rgba(226, 183, 92, .55); line-height: .95; }
+.ev-a-panel { overflow: hidden; border: 2px solid #7a1a2d; border-radius: 1.5rem; background: #fde9ae; box-shadow: 0 18px 36px -20px rgba(90, 17, 34, .6); }
+.ev-a-panel-head { display: flex; align-items: center; justify-content: center; gap: .65rem; padding: .7rem 1rem; text-align: center; background: linear-gradient(180deg, #7a1a2d, #5a1122); color: #fff3c9; }
+.ev-a-rite { display: flex; align-items: center; gap: .85rem; padding: .95rem 1rem; border-radius: 1rem; background: rgba(255, 252, 238, .82); border: 1px solid rgba(201, 154, 46, .55); }
+.ev-a-rite-no { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 9999px; font-weight: 800; font-size: .95rem; color: #fff3c9; background: linear-gradient(135deg, #9b2a42, #5a1122); box-shadow: 0 0 0 3px rgba(201, 154, 46, .5); }
+
+/* ================= B: 13 December, golden festive ================= */
+.ev-b { color: #4a0e1b; background: radial-gradient(ellipse 90% 55% at 50% 22%, #ffe266 0, #fbbf24 42%, #e8900c 100%); }
+.ev-b-frame { position: relative; margin: clamp(11px, 2vw, 22px); border-radius: 6px; box-shadow: 0 0 0 4px #7a1a2d, 0 0 0 7px #f2d27a, 0 0 0 9px #7a1a2d; }
+.ev-b-banner { position: relative; border: 2px solid #f2d27a; border-radius: 1.5rem; background: radial-gradient(ellipse at 50% 0%, #7d1c38, #4b0e1f 70%); box-shadow: 0 0 0 4px #7a1a2d, 0 22px 44px -18px rgba(60, 5, 15, .7); }
+.ev-b-gold { color: #ffe27a; text-shadow: 0 2px 0 #8a5a06, 0 5px 16px rgba(0, 0, 0, .35); }
+.ev-b-title { color: #7a1a2d; text-shadow: 2px 2px 0 #ffe27a, 3px 4px 10px rgba(80, 30, 0, .35); }
+.ev-b-day { font-weight: 900; line-height: .9; background: linear-gradient(180deg, #fff6c2 0%, #f7c531 40%, #c27a08 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 1px #5a1122) drop-shadow(3px 3px 0 #7a1a2d) drop-shadow(0 10px 10px rgba(80, 30, 0, .35)); }
+.ev-b-pill { display: inline-flex; align-items: center; justify-content: center; padding: .5rem 1.4rem; border-radius: 9999px; font-weight: 800; text-align: center; color: #5a1122; background: linear-gradient(180deg, #fff5c0, #ffd75a); border: 2px solid #c98a0c; box-shadow: 0 6px 14px -6px rgba(90, 40, 0, .6); }
+.ev-b-card { position: relative; border-radius: 1.5rem; background: linear-gradient(180deg, #fff9dc, #ffeea6); border: 2px solid #7a1a2d; box-shadow: 0 0 0 4px rgba(255, 226, 122, .9), 0 22px 40px -22px rgba(80, 20, 0, .7); }
+.ev-b-bar { border-radius: 1rem; background: #fffbe6; border: 2px solid #c98a0c; box-shadow: 0 0 0 3px rgba(122, 26, 45, .85); }
+
+/* ================= C: 14 December, maroon & antique gold ================= */
+.ev-c { color: #f6e7bd; background-color: #35090f;
+  background-image: radial-gradient(circle at 1px 1px, rgba(229, 185, 74, .13) 1px, transparent 0), radial-gradient(ellipse 100% 60% at 50% 0%, #70192b 0, #4a0f19 48%, #2a070e 100%);
+  background-size: 24px 24px, auto; }
+.ev-c-frame { position: relative; margin: clamp(6px, 2vw, 22px); padding: clamp(12px, 3vw, 36px) clamp(10px, 3vw, 36px); border: 2px solid #c99a2e; border-radius: 6px; box-shadow: inset 0 0 0 5px #35090f, inset 0 0 0 6px rgba(229, 185, 74, .65); }
+.ev-c-gold { background: linear-gradient(180deg, #fff1b8 0%, #e5b94a 55%, #b8801c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ev-c-panel { position: relative; border: 2px solid #c99a2e; border-radius: 1.25rem; background: linear-gradient(180deg, rgba(122, 26, 45, .9), rgba(74, 15, 25, .92)); box-shadow: 0 0 0 4px rgba(53, 9, 15, .9), 0 0 0 5px rgba(229, 185, 74, .55), 0 24px 44px -22px rgba(0, 0, 0, .8); }
+.ev-c-band { border: 2px solid #c99a2e; border-radius: .9rem; background: linear-gradient(180deg, #1d3557, #122238); color: #fff1c8; box-shadow: 0 0 0 3px #35090f, 0 0 0 4px rgba(229, 185, 74, .6); }
+.ev-c-date { border: 2px solid #e5b94a; border-radius: 9999px; background: linear-gradient(180deg, rgba(122, 26, 45, .95), rgba(74, 15, 25, .95)); box-shadow: 0 0 0 3px #35090f, 0 0 0 4px rgba(229, 185, 74, .6); }
+.ev-c-timeline { position: relative; display: grid; gap: .8rem; padding-left: 0; list-style: none; margin: 0; }
+.ev-c-step { position: relative; display: grid; grid-template-columns: 3.4rem 1fr; gap: .9rem; align-items: center; }
+.ev-c-step::before { content: ""; position: absolute; left: 1.7rem; top: calc(50% + 1.7rem); height: calc(100% - 1.7rem + .8rem); width: 2px; background: repeating-linear-gradient(180deg, #e5b94a 0 6px, transparent 6px 11px); }
+.ev-c-step:last-child::before { display: none; }
+.ev-c-node { position: relative; z-index: 1; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 9999px; color: #fbe6a2; background: radial-gradient(circle at 35% 30%, #8f2238, #4a0f19); border: 2px solid #e5b94a; box-shadow: 0 0 0 4px #35090f, 0 8px 18px -6px rgba(0, 0, 0, .7); }
+.ev-c-scroll { position: relative; padding: .85rem 1.1rem; border-radius: .5rem .5rem .5rem .5rem; color: #4a0f19; font-weight: 700; line-height: 1.5; text-align: center; overflow-wrap: break-word;
+  background: linear-gradient(180deg, #fff9e6, #f9e9bb); border: 1px solid #c99a2e; box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .7), inset 0 0 0 3px rgba(201, 154, 46, .22); }
+.ev-c-scroll::before, .ev-c-scroll::after { content: ""; position: absolute; top: -3px; bottom: -3px; width: 9px; border-radius: 9999px; background: linear-gradient(90deg, #8a5a14, #e5b94a, #8a5a14); }
+.ev-c-scroll::before { left: -5px; } .ev-c-scroll::after { right: -5px; }
+.ev-c-start { background: linear-gradient(180deg, #ffe9a6, #f0c85a); }
+@media (max-width: 380px) { .ev-c-step { grid-template-columns: 2.8rem 1fr; gap: .65rem; } .ev-c-node { width: 2.8rem; height: 2.8rem; } .ev-c-step::before { left: 1.4rem; top: calc(50% + 1.4rem); } }

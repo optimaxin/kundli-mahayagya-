@@ -13,6 +13,9 @@ PostgreSQL 16 (compatible with Supabase). Migrations live in `alembic/versions/`
 * `0004_lock_14_dec_morning_session.py`: data only, no schema change. Sets `event_sessions.status = 'CLOSED'`
   for 14 Dec 2026 MORNING if it is still `SCHEDULED` (idempotent, audited, downgrade is a no-op).
 
+* `0005_event_rsvps.py`: additive. One NEW table, `event_rsvps` (see "Event RSVPs" below). No existing table, row,
+  trigger or constraint is touched. Rollback: `alembic downgrade 0004` drops the table and its rows.
+
 `alembic check` reports no drift between the models and the migrations.
 
 ## Seed data (`python -m scripts.seed_all`)
@@ -105,6 +108,29 @@ is cancelled exactly once), `booking_id`, `session_id`, `kund_id`,
 `released_member_count`, `actor_id`, `reason`, `created_at`.
 
 **`report_jobs`**: tracks asynchronous Excel exports.
+
+### Event RSVPs (migration 0005)
+
+**`event_rsvps`**: answers to "will you attend?" on the three event pages (12, 13, 14 December 2026). An RSVP
+is an *intention only*: it has no foreign key to any booking table and never reserves capacity, issues a QR
+pass or counts as attendance.
+
+| Column | Notes |
+|---|---|
+| `id` | identity primary key |
+| `event_id` | `12-december-2026`, `13-december-2026` or `14-december-2026` (the page slug) |
+| `event_date` | `DATE`, **derived by the server from `event_id`**, never sent by the browser |
+| `response` | `YES` or `NO` |
+| `full_name`, `mobile_number`, `age`, `member_count` | required for YES (mobile: 10 digits starting 6-9; age 1-110; member_count 1-20, default 1), NULL for NO |
+| `submission_key` | the browser's `Idempotency-Key`; makes a retry or double-click harmless |
+| `created_at`, `updated_at` | `timestamptz` |
+
+Constraints: `response_valid`, `event_date_matches` (the three id/date pairs only), `details_match_response`
+(YES has all details, NO has none), `mobile_format`, `age_range`, `member_count_range`,
+`submission_key_length`; `UNIQUE (event_id, submission_key)`; partial `UNIQUE (event_id, mobile_number) WHERE
+response = 'YES'` (one YES per mobile per event; any number of NO rows because they carry no mobile).
+Row level security is enabled with no policy for `anon` / `authenticated`: the public site can only reach the
+table through `POST /api/v1/event-rsvps`, and there is no public read endpoint.
 
 ### Offline
 

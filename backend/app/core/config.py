@@ -91,6 +91,17 @@ class Settings(BaseSettings):
     RATE_LIMIT_SCANNER_MANUAL: str = "60/minute"  # noqa: S105 - not a secret
     ANALYTICS_CACHE_SECONDS: float = 10.0
 
+    # --------------------------------------------- volunteer pass recovery
+    # Staff-only "Find / Recover Pass" (see app/api/v1/pass_recovery.py): every active ADMIN, SUPERVISOR and SCANNER
+    # account may use it (no email allowlist; only ADMIN / SUPERVISOR can reissue).
+    RATE_LIMIT_RECOVERY_SEARCH: str = "20/minute"  # per staff account, and again per client IP
+    RATE_LIMIT_RECOVERY_SEARCH_HOURLY: str = "200/hour"  # per staff account
+    RATE_LIMIT_RECOVERY_VERIFY: str = "10/minute"  # per staff account
+    RATE_LIMIT_RECOVERY_PASS: str = "30/minute"  # noqa: S105 - not a secret; per staff account (view / download / reissue)
+    RECOVERY_VERIFY_MAX_FAILURES: int = 5  # wrong identity answers per booking (all volunteers) per window
+    RECOVERY_VERIFY_LOCK_MINUTES: int = 15
+    RECOVERY_GRANT_MINUTES: int = 10  # how long a successful identity check unlocks the pass
+
     # ---------------------------------------------------- admission control
     REGISTRATION_MAX_CONCURRENCY: int = 16
     REGISTRATION_MAX_QUEUE: int = 200

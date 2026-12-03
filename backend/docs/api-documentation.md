@@ -65,6 +65,9 @@ last 30 min; scanner tokens last 8 h.
 | `POST /event-rsvps` (answer on an event page) | ✓ | ✓ | ✓ | ✓ |
 | `GET /admin/event-rsvps/summary` (counts only) | | | ✓ | ✓ |
 | `GET /admin/event-rsvps`, `GET /admin/event-rsvps/export` (names and mobile numbers) | | | | ✓ |
+| `GET /staff/pass-recovery/access` | | ✓ | ✓ | ✓ |
+| `POST /staff/pass-recovery/search`, `/verify`, `/pass`, `/pass/image` (Find / Recover Pass) | | ✓ (cannot reissue) | ✓ | ✓ |
+| `POST /staff/pass-recovery/reissue` | | | ✓ | ✓ |
 
 ## Endpoints
 
@@ -282,6 +285,47 @@ pass or record attendance.
 * `GET /admin/event-rsvps?event_id=&response=YES|NO&page=&page_size=` (ADMIN): individual answers, newest first.
 * `GET /admin/event-rsvps/export` (ADMIN): `event-rsvps.xlsx` (streamed, `Cache-Control: no-store`, audited as
   `EVENT_RSVPS_EXPORTED`).
+
+### Find / Recover Pass (staff only)
+
+Help-desk recovery for a family that lost its pass. **Nothing here is public**, a mobile number alone never reveals a
+QR pass, and none of it creates a booking or changes a Kund allocation or any capacity. Every endpoint needs a staff
+login; every active ADMIN, SUPERVISOR and SCANNER (gate volunteer) account qualifies, with no email allowlist. Only
+ADMIN and SUPERVISOR can reissue; a SCANNER gets `403` on `/reissue`. Inactive accounts get `401`, any other role `403`.
+
+1. `POST /staff/pass-recovery/search` `{"mobile": "+91 98765 43210"}`: masked summaries of every booking whose
+   **registered (primary)** mobile matches (booking number `MY26-******45`, names `R**** S*****`, status, dates and
+   sessions, no Kund numbers, no QR). Each result carries an opaque signed `ref` (30 minutes, bound to the volunteer).
+   An unknown number returns the same `200` envelope with `"results": []`. Limits: per account `RATE_LIMIT_RECOVERY_SEARCH`
+   (20/min) and `RATE_LIMIT_RECOVERY_SEARCH_HOURLY` (200/h), and per client IP.
+2. `POST /staff/pass-recovery/verify` `{"ref", "id_checked": true, "id_type": "AADHAAR|VOTER_ID|DRIVING_LICENCE|PAN|PASSPORT|OTHER",
+   "coordinator_name"?, "member_name"?, "city"?, "pincode"?}`: the volunteer attests that a photo ID was checked (the
+   type is recorded, never the number) and at least **two** of the four details must match the booking (case and
+   spacing ignored). Success: `{"verified": true, "grant", "grant_expires_at", "recoverable", "can_reissue", ...}`;
+   the `grant` lasts `RECOVERY_GRANT_MINUTES` (10) and only works for the volunteer who earned it. Failure:
+   `{"verified": false, "attempts_left": n}` and never says which detail was wrong. After
+   `RECOVERY_VERIFY_MAX_FAILURES` (5) wrong checks on one booking in `RECOVERY_VERIFY_LOCK_MINUTES` (15), by any
+   volunteer, further checks get `429 VERIFICATION_LOCKED`. Cancelled booking: `409 BOOKING_CANCELLED`.
+3. `POST /staff/pass-recovery/pass` `{"grant"}`: the booking details and, when it can be proven to be the active
+   pass's token, the **existing** QR pass (same token, same booking number) in `pass.qr_payload`.
+   `POST /staff/pass-recovery/pass/image` `{"grant", "format": "png|svg", "scale"}` downloads its image
+   (`409 PASS_NOT_RECOVERABLE` otherwise).
+4. `POST /staff/pass-recovery/reissue` `{"grant", "confirm": true}` (ADMIN / SUPERVISOR only): when the original token
+   cannot be recovered, revokes the old pass and issues a new one for the **same** booking (existing
+   `QrService.regenerate`): booking number, members, Kund seats and capacity are unchanged.
+
+**Why the existing token is not always recoverable.** The database stores only `SHA-256(token)` (design rule, see
+`qr_service.py`), so a lost token cannot be read back. The one surviving copy is the encrypted replay secret of the
+booking's registration idempotency record, which exists for `IDEMPOTENCY_TTL_HOURS` (24) until the purge job
+(`POST /admin/maintenance/purge-idempotency-secrets`) clears it. The service returns that token only if its hash equals the
+active pass's hash. After that, recovery shows the booking but not the QR, and a supervisor can reissue. The QR format and
+the "hash only" storage are unchanged.
+
+**Audit** (`audit_logs`, entity `pass_recovery`, with actor id and role, request id and timestamp):
+`PASS_RECOVERY_SEARCH` (masked mobile, result count), `PASS_RECOVERY_VERIFIED` / `PASS_RECOVERY_VERIFY_FAILED` /
+`PASS_RECOVERY_VERIFY_BLOCKED` (booking number, details matched, ID type), `PASS_RECOVERY_PASS_VIEWED`,
+`PASS_RECOVERY_PASS_DOWNLOADED`, `PASS_RECOVERY_NOT_RECOVERABLE`, `PASS_RECOVERY_REISSUED` (plus the existing
+`QR_REGENERATED`). What the volunteer typed, full mobile numbers, tokens, refs and grants are never stored.
 
 ### Offline sync
 

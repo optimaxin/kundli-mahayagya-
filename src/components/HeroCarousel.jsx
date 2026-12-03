@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLang } from '../lib/lang.jsx'
 
 // Exactly two slides. Each keeps its own intrinsic aspect ratio, so nothing is stretched or cropped.
@@ -9,10 +8,10 @@ const SLIDES = [
     alt: ['2151 Kundiya Mrityunjay Maa Pitambara Mahayagya, Agra', 'आगरा में 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ'],
   },
   {
-    src: '/posters/12dec.jpeg', w: 896, h: 1200,
+    src: '/posters/mahayagya-programme.jpeg', w: 896, h: 1200,
     alt: [
-      'Invitation: 2151 Kundiya Mrityunjay Maa Pitambara Mahayagya. Preliminary rituals on Saturday 12 December 2026 from 10 AM at Prem JCB Tiraha, Shastripuram, Agra',
-      'आमंत्रण: 2151 कुंडीय मृत्युंजय माँ पीतांबरा महायज्ञ। शनिवार 12 दिसंबर 2026 को प्रातः 10 बजे से प्रारंभिक अनुष्ठान, प्रेम जेसीबी तिराहा, शास्त्रीपुरम, आगरा',
+      'Invitation and full programme, 12 to 22 December 2026: 2151 Kundiya Mrityunjay Maa Pitambara Mahayagya at Prem JCB Tiraha, Shastripuram, Agra. Mangal Kalash Yatra on 13 December, daily schedule, organiser Maa Pitambara Yagya Mahotsav Samiti, and a QR code to scan for registration',
+      'आमंत्रण एवं सम्पूर्ण कार्यक्रम विवरण, 12 से 22 दिसम्बर 2026: प्रेम जेसीबी तिराहा, शास्त्रीपुरम, आगरा में 2151 कुंडीय मृत्युंजय माँ पीताम्बरा महायज्ञ। 13 दिसम्बर को मंगल कलश यात्रा, दैनिक कार्यक्रम, आयोजक माँ पीताम्बरा यज्ञ महोत्सव समिति, और पंजीकरण हेतु स्कैन करने के लिए QR कोड',
     ],
   },
 ]
@@ -103,7 +102,7 @@ function HeroCarousel() {
     e.currentTarget.releasePointerCapture?.(e.pointerId)
     const far = Math.abs(d.dx) > Math.max(SWIPE_MIN, d.w * 0.12)
     const to = !cancelled && far ? indexRef.current + (d.dx < 0 ? 1 : -1) : indexRef.current
-    const target = Math.min(COUNT - 1, Math.max(0, to)) // swipes never wrap; the arrows do
+    const target = Math.min(COUNT - 1, Math.max(0, to)) // a swipe moves to the other slide; it never wraps past the ends
     setTrack(0, true)
     if (target !== indexRef.current) go(target)
     hold('drag', false)
@@ -167,11 +166,8 @@ function HeroCarousel() {
         </div>
       </div>
 
-      {/* controls live below the frame so they never cover the banner or the poster */}
+      {/* pagination dots live below the frame so they never cover the banner or the poster. No arrow buttons: swipe, dots and autoplay only. */}
       <div className="mt-2 flex items-center justify-center gap-3 sm:mt-3">
-        <button type="button" onClick={prev} aria-label={t('Previous slide', 'पिछली स्लाइड')} className="grid size-11 place-items-center rounded-full border border-gold-400/50 bg-white/10 text-gold-300 transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 active:scale-95">
-          <ChevronLeft size={22} />
-        </button>
         <div className="flex items-center" role="group" aria-label={t('Choose slide', 'स्लाइड चुनें')}>
           {SLIDES.map((s, i) => (
             <button
@@ -186,9 +182,6 @@ function HeroCarousel() {
             </button>
           ))}
         </div>
-        <button type="button" onClick={next} aria-label={t('Next slide', 'अगली स्लाइड')} className="grid size-11 place-items-center rounded-full border border-gold-400/50 bg-white/10 text-gold-300 transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 active:scale-95">
-          <ChevronRight size={22} />
-        </button>
       </div>
     </section>
   )
